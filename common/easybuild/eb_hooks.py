@@ -84,8 +84,9 @@ def load_supported_top_level_toolchains():
     Load the supported top-level toolchains per EESSI version from a TOML file.
 
     The location of the TOML file can be set through the environment variable EESSI_SUPPORTED_TOOLCHAINS_FILE.
-    If that is not set, eessi_supported_toolchains.toml is expected next to this hooks file (both in the
-    software-layer-scripts repository, and when installed in <EESSI prefix>/init/easybuild).
+    If that is not set, eessi_supported_toolchains.toml is expected in the 'config' directory next to the directory
+    that contains this hooks file, i.e. ../config/eessi_supported_toolchains.toml (both in the
+    software-layer-scripts repository, and when installed in <EESSI prefix>/common/easybuild).
 
     Toolchains that require a more recent EasyBuild version than the one being used (as specified via
     'min_easybuild_version') are left out.
@@ -94,7 +95,9 @@ def load_supported_top_level_toolchains():
         supported_toolchains (dict): maps each EESSI version to a list of dicts with the 'name' and 'version'
             of a supported top-level toolchain
     """
-    default_file = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'eessi_supported_toolchains.toml')
+    # use realpath, so this also works when the hooks are accessed through a symlink
+    hooks_dir = os.path.dirname(os.path.realpath(__file__))
+    default_file = os.path.normpath(os.path.join(hooks_dir, '..', 'config', 'eessi_supported_toolchains.toml'))
     toolchains_file = os.getenv(SUPPORTED_TOOLCHAINS_FILE_ENVVAR)
     envvar_msg = f" (set via ${SUPPORTED_TOOLCHAINS_FILE_ENVVAR})"
     if not toolchains_file:

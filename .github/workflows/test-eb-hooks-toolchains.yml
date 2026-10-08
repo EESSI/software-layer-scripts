@@ -3,14 +3,12 @@ name: Unit tests for supported toolchains in EasyBuild hooks
 on:
   push:
     paths:
-      - eb_hooks.py
-      - eessi_supported_toolchains.toml
+      - common/**
       - tests/eb_hooks/**
       - .github/workflows/test-eb-hooks-toolchains.yml
   pull_request:
     paths:
-      - eb_hooks.py
-      - eessi_supported_toolchains.toml
+      - common/**
       - tests/eb_hooks/**
       - .github/workflows/test-eb-hooks-toolchains.yml
   workflow_dispatch:

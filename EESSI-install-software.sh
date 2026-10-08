@@ -305,7 +305,7 @@ elif [[ -n "$EESSI_ACCELERATOR_TARGET_OVERRIDE" ]]; then
 fi
 
 # Make sure we use the hooks from the local software-layer-scripts clone:
-export EESSI_EASYBUILD_HOOKS_OVERRIDE=$TOPDIR/eb_hooks.py
+export EESSI_EASYBUILD_HOOKS_OVERRIDE=$TOPDIR/common/easybuild/eb_hooks.py
 echo "Set EESSI_EASYBUILD_HOOKS_OVERRIDE to ${EESSI_EASYBUILD_HOOKS_OVERRIDE}"
 
 echo "DEBUG: before loading EESSI-extend // EASYBUILD_INSTALLPATH='${EASYBUILD_INSTALLPATH}'"

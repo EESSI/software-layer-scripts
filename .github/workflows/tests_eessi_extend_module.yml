@@ -69,7 +69,7 @@ jobs:
           check_env_var "EASYBUILD_READ_ONLY_INSTALLDIR" "1"
           check_env_var "EASYBUILD_ALLOW_LOADED_MODULES" "EasyBuild,EESSI-extend"
           check_env_var "EASYBUILD_SYSROOT" "$EESSI_EPREFIX"
-          check_env_var "EASYBUILD_HOOKS" "/cvmfs/software.eessi.io/versions/${{matrix.eessi_version}}/init/easybuild/eb_hooks.py"
+          check_env_var "EASYBUILD_HOOKS" "/cvmfs/software.eessi.io/versions/${{matrix.eessi_version}}/common/easybuild/eb_hooks.py"
           check_env_var "EASYBUILD_RPATH" "1"
           check_env_var "EASYBUILD_FILTER_ENV_VARS" "LD_LIBRARY_PATH"
           # check some specific ones
@@ -157,7 +157,7 @@ jobs:
           init_eessi_environment --eessi-version ${{matrix.eessi_version}} --installation-path "$MY_INSTALLATION_PATH"
 
           # Test overriding the EasyBuild hooks
-          export EESSI_EASYBUILD_HOOKS_OVERRIDE="$GITHUB_WORKSPACE/eb_hooks.py"
+          export EESSI_EASYBUILD_HOOKS_OVERRIDE="$GITHUB_WORKSPACE/common/easybuild/eb_hooks.py"
           module load EESSI-extend/${{matrix.eessi_version}}-easybuild
           check_env_var "EASYBUILD_HOOKS" "$EESSI_EASYBUILD_HOOKS_OVERRIDE"
           module unload EESSI-extend
@@ -287,7 +287,7 @@ jobs:
           echo "Testing a rebuild using the hooks shipped with EESSI"
           eb --rebuild ${{matrix.rebuild_software}}
           echo "Testing a rebuild using the hooks in the current branch"
-          eb --rebuild --hooks=./eb_hooks.py ${{matrix.rebuild_software}}
+          eb --rebuild --hooks=./common/easybuild/eb_hooks.py ${{matrix.rebuild_software}}
           # unload and check the environment is clean again
           module unload EESSI-extend
           check_disallowed_env_prefix EASYBUILD_
