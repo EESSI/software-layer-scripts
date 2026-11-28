@@ -39,8 +39,9 @@
 # own vendor path so it is not mis-identified as x60-k6.6. Fixture sources:
 #   sifive/p550     <- tests/.../sifive/p550/premier-Ubuntu24.cpuinfo
 #   sifive/u74-mc   <- tests/.../sifive/u74-mc/starvision-Ubuntu24.cpuinfo
-#   spacemit/x60    <- tests/.../spacemit/bananaf3-Armbian.cpuinfo
+#   spacemit/x60    <- historical short Armbian isa (pre-upgrade; zicbop present)
 #   spacemit/x60-k6.6 <- tests/.../spacemit/bananaf3-k6.6.cpuinfo
+#                       and bananaf3-Armbian.cpuinfo (HCA Armbian kernel upgrade)
 #   spacemit/x100    <- tests/.../spacemit/k3-bianbu.cpuinfo
 #   thead/c910       <- tests/.../thead/c910/beaglev-ahead.cpuinfo (factory 5.10)
 #   k6.15 fixture    <- tests/.../thead/c910/beaglev-ahead-k6.15.cpuinfo
@@ -61,6 +62,6 @@
 "riscv64/rva23u64"	""		"rv64imafdcv zicsr zicntr zifencei zihpm zihintpause zihintntl zba zbb zbs zicbom zicbop zicboz zfhmin zkt zicond zimop zcmop zcb zfa zawrs zvfhmin zvbb zvkt"
 "riscv64/sifive/p550"		"0x489"		"rv64imafdch zicsr zifencei zba zbb sscofpmf"	# full measured P550 isa
 "riscv64/sifive/u74-mc"		"0x489"		"rv64imafdc zicntr zicsr zifencei zihpm zca zcd zba zbb"	# full measured VisionFive 2 isa
-"riscv64/spacemit/x60"		"0x710"		"rv64imafdcv sscofpmf sstc svpbmt zicbom zicboz zicbop zihintpause"	# full Armbian-short isa
-"riscv64/spacemit/x60-k6.6"	"0x710"		"rv64imafdcv zicbom zicboz zicntr zicond zicsr zifencei zihintpause zihpm zfh zfhmin zca zcd zba zbb zbc zbs zkt zve32f zve32x zve64d zve64f zve64x zvfh zvfhmin zvkt sscofpmf sstc svinval svnapot svpbmt"	# full k6.6 isa
+"riscv64/spacemit/x60"		"0x710"		"rv64imafdcv sscofpmf sstc svpbmt zicbom zicboz zicbop zihintpause"	# historical short Armbian isa
+"riscv64/spacemit/x60-k6.6"	"0x710"		"rv64imafdcv zicbom zicboz zicntr zicond zicsr zifencei zihintpause zihpm zfh zfhmin zca zcd zba zbb zbc zbs zkt zve32f zve32x zve64d zve64f zve64x zvfh zvfhmin zvkt sscofpmf sstc svinval svnapot svpbmt"	# k6.6 / upgraded Armbian isa
 "riscv64/spacemit/x100"		"0x710"		"rv64imafdcvh zicbom zicbop zicboz zicntr zicond zicsr zifencei zihintntl zihintpause zihpm zimop zaamo zalrsc zawrs zfa zfbfmin zfh zfhmin zca zcb zcd zcmop zba zbb zbc zbs zkt zvbb zvbc zve32f zve32x zve64d zve64f zve64x zvfbfmin zvfbfwma zvfh zvfhmin zvkb zvkg zvkned zvknha zvknhb zvksed zvksh zvkt smaia smstateen ssaia sscofpmf ssnpm sstc svade svinval svnapot svpbmt sdtrig"	# full measured K3/X100 Bianbu isa
