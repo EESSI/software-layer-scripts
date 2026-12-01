@@ -295,6 +295,19 @@ else
     echo_green ">> Using ${EESSI_SOFTWARE_SUBDIR} as software subdirectory!"
 fi
 
+# For builds under QEMU emulation ($QEMU_CPU is set by eessi_container.sh, see scripts/qemu_emulation.sh),
+# the software subdirectory is taken from EESSI_SOFTWARE_SUBDIR_OVERRIDE, so the check above passes regardless
+# of which CPU QEMU emulates. Compilers (-mcpu=native) however use the emulated CPU, so verify that archspec
+# detects the target CPU on the emulated CPU as well
+if [[ -n "${QEMU_CPU}" && ${GENERIC} -eq 0 ]]; then
+    detected_subdir=$(env -u EESSI_SOFTWARE_SUBDIR_OVERRIDE python3 $TOPDIR/eessi_software_subdir.py)
+    if [[ "${detected_subdir}" != "${EESSI_SOFTWARE_SUBDIR_OVERRIDE}" ]]; then
+        fatal_error "Emulated CPU (QEMU_CPU=${QEMU_CPU}) is detected as '${detected_subdir}', not as '${EESSI_SOFTWARE_SUBDIR_OVERRIDE}'!"
+    else
+        echo_green ">> Emulated CPU (QEMU_CPU=${QEMU_CPU}) is detected as ${detected_subdir}, OK!"
+    fi
+fi
+
 # avoid that pyc files for EasyBuild are stored in EasyBuild installation directory
 export PYTHONPYCACHEPREFIX=$TMPDIR/pycache
 # force Python's stdout and stderr streams to be unbuffered
