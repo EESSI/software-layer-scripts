@@ -1870,6 +1870,35 @@ def pre_configure_hook_aocommon_riscv_target_cpu(self, *args, **kwargs):
         raise EasyBuildError(msg)
 
 
+def pre_configure_hook_xsimd_riscv_generic(self, *args, **kwargs):
+    """
+    pre-configure hook for software packages that use xsimd, when building for RISCV/generic:
+    on rv64gc (no V extension) xsimd finds no supported SIMD architecture and omits most of its API, which breaks
+    both xtensor when XTENSOR_USE_XSIMD is defined, and code that uses xsimd::batch directly. So:
+    - undefine XTENSOR_USE_XSIMD, so that xtensor uses its regular (scalar) code paths
+    - enable xsimd's emulated architecture and make it the default, so that direct use of xsimd::batch compiles
+      (to plain scalar loops over a std::array)
+    """
+    if get_eessi_envvar('EESSI_SOFTWARE_SUBDIR') == CPU_TARGET_RISCV_GENERIC:
+        # note: quoted, since CMake passes CMAKE_CXX_FLAGS (initialized from $CXXFLAGS) through a shell
+        xsimd_flags = "-UXTENSOR_USE_XSIMD -DXSIMD_WITH_EMULATED=1 '-DXSIMD_DEFAULT_ARCH=xsimd::emulated<128>'"
+        env.setvar('CXXFLAGS', f"{os.getenv('CXXFLAGS', '')} {xsimd_flags}")
+        print_msg("Using emulated xsimd for %s, updated $CXXFLAGS: %s", self.name, os.getenv('CXXFLAGS'))
+
+
+def pre_configure_hook_dp3(self, *args, **kwargs):
+    """
+    pre-configure hook for DP3:
+    - set TARGET_CPU for aocommon on RISCV/generic
+    - make xsimd usage work on RISCV/generic
+    """
+    if self.name == 'DP3':
+        pre_configure_hook_aocommon_riscv_target_cpu(self, *args, **kwargs)
+        pre_configure_hook_xsimd_riscv_generic(self, *args, **kwargs)
+    else:
+        raise EasyBuildError("DP3-specific hook triggered for non-DP3 easyconfig?!")
+
+
 def pre_configure_hook_visit(self, *args, **kwargs):
     """
     Pre-configure hook for Visit
@@ -2828,7 +2857,7 @@ PRE_CONFIGURE_HOOKS = {
     'BLIS': pre_configure_hook_BLIS,
     'CMake': pre_configure_hook_cmake_system,
     'CUDA-Samples': pre_configure_hook_CUDA_Samples_test_remove,
-    'DP3': pre_configure_hook_aocommon_riscv_target_cpu,
+    'DP3': pre_configure_hook_dp3,
     'Dyninst': pre_configure_hook_dyninst,
     'Extrae': pre_configure_hook_extrae,
     'EveryBeam': pre_configure_hook_aocommon_riscv_target_cpu,
