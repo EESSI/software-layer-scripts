@@ -1841,72 +1841,62 @@ def pre_configure_hook_cmake_system(self, *args, **kwargs):
         raise EasyBuildError("CMake-specific hook triggered for non-CMake easyconfig?!")
 
 
-# Create reusable function, because multiple packages use aocommon's SetTargetCPU.cmake
-def set_aocommon_target_cpu_riscv_generic(self):
+def pre_configure_hook_aocommon_riscv_target_cpu(self, *args, **kwargs):
     """
-    add or replace DTARGET_CPU option for aocommon with rv64gc
-    """
-    cpu_target = get_eessi_envvar('EESSI_SOFTWARE_SUBDIR')
-    if cpu_target == CPU_TARGET_RISCV_GENERIC:
-        target_cpu_opt = '-DTARGET_CPU=rv64gc'
-    
-        if '-DTARGET_CPU' in self.cfg['configopts']:
-            # replace the existing value
-            self.cfg['configopts'] = re.sub(
-                r'-DTARGET_CPU=\S*',
-                target_cpu_opt,
-                self.cfg['configopts'],
-            )
-        else:
-            # -DTARGET_CPU wasn't set before, just append it
-            self.cfg.update('configopts', target_cpu_opt)
-        print_msg("Using custom configure options for %s: %s", self.name, self.cfg['configopts'])
-
-
-def pre_configure_hook_IDG_riscv_target_cpu(self, *args, **kwargs):
-    """
-    pre-configure hook for IDG:
+    pre-configure hook for software packages using aocommon's SetTargetCPU.cmake on RISCV/generic:
     - set TARGET_CPU for the generic RISC-V target, replacing any existing -DTARGET_CPU
     """
-    if self.name == 'IDG':
-        set_aocommon_target_cpu_riscv_generic(self)
-    else:
-        raise EasyBuildError("IDG-specific hook triggered for non-IDG easyconfig?!")
-
-
-def pre_configure_hook_AOFlagger_riscv_target_cpu(self, *args, **kwargs):
-    """
-    pre-configure hook for AOFlagger:
-    - set TARGET_CPU for the generic RISC-V target, replacing any existing -DTARGET_CPU
-    """
-    if self.name == 'AOFlagger':
-        set_aocommon_target_cpu_riscv_generic(self)
-    else:
-        raise EasyBuildError("AOFlagger-specific hook triggered for non-AOFlagger easyconfig?!")
-
-
-def pre_configure_hook_EveryBeam_riscv_target_cpu(self, *args, **kwargs):
-    """
-    pre-configure hook for EveryBeam:
-    - set TARGET_CPU for the generic RISC-V target, replacing any existing -DTARGET_CPU
-    """
-    if self.name == 'EveryBeam':
-        set_aocommon_target_cpu_riscv_generic(self)
-    else:
-        raise EasyBuildError("EveryBeam-specific hook triggered for non-EveryBeam easyconfig?!")
-
-
-def pre_configure_hook_LofarStMan_riscv_target_cpu(self, *args, **kwargs):
-    """
-    pre-configure hook for LofarStMan:
-    - Set -DPORTABLE=True on RISC-V generic targets
-    """
-    if self.name == "LofarStMan":
+    aocommon_users = ('AOFlagger', 'DP3', 'EveryBeam', 'IDG', 'LofarStMan', 'WSClean')
+    if self.name in aocommon_users:
         cpu_target = get_eessi_envvar('EESSI_SOFTWARE_SUBDIR')
         if cpu_target == CPU_TARGET_RISCV_GENERIC:
-            self.cfg.update('configopts', '-DPORTABLE=True')
+            target_cpu_opt = '-DTARGET_CPU=rv64gc'
+
+            # Add or replace -DTARGET_CPU in configopts
+            if '-DTARGET_CPU' in self.cfg['configopts']:
+                # replace the existing value
+                self.cfg['configopts'] = re.sub(
+                    r'-DTARGET_CPU=\S*',
+                    target_cpu_opt,
+                    self.cfg['configopts'],
+                )
+            else:
+                # -DTARGET_CPU wasn't set before, just append it
+                self.cfg.update('configopts', target_cpu_opt)
+            print_msg("Using custom configure options for %s: %s", self.name, self.cfg['configopts'])
     else:
-        raise EasyBuildError("LofarStMan-specific hook triggered for non-LofarStMan easyconfig?!")
+        msg=f"aocommon-specific hook was called on easyconfig {self.name}, which is not a known"
+        msg+=f" user of aocommon (aocommon users: {aocommon_users})."
+        raise EasyBuildError(msg)
+
+
+def pre_configure_hook_xsimd_riscv_generic(self, *args, **kwargs):
+    """
+    pre-configure hook for software packages that use xsimd, when building for RISCV/generic:
+    on rv64gc (no V extension) xsimd finds no supported SIMD architecture and omits most of its API, which breaks
+    both xtensor when XTENSOR_USE_XSIMD is defined, and code that uses xsimd::batch directly. So:
+    - undefine XTENSOR_USE_XSIMD, so that xtensor uses its regular (scalar) code paths
+    - enable xsimd's emulated architecture and make it the default, so that direct use of xsimd::batch compiles
+      (to plain scalar loops over a std::array)
+    """
+    if get_eessi_envvar('EESSI_SOFTWARE_SUBDIR') == CPU_TARGET_RISCV_GENERIC:
+        # note: quoted, since CMake passes CMAKE_CXX_FLAGS (initialized from $CXXFLAGS) through a shell
+        xsimd_flags = "-UXTENSOR_USE_XSIMD -DXSIMD_WITH_EMULATED=1 '-DXSIMD_DEFAULT_ARCH=xsimd::emulated<128>'"
+        env.setvar('CXXFLAGS', f"{os.getenv('CXXFLAGS', '')} {xsimd_flags}")
+        print_msg("Using emulated xsimd for %s, updated $CXXFLAGS: %s", self.name, os.getenv('CXXFLAGS'))
+
+
+def pre_configure_hook_dp3(self, *args, **kwargs):
+    """
+    pre-configure hook for DP3:
+    - set TARGET_CPU for aocommon on RISCV/generic
+    - make xsimd usage work on RISCV/generic
+    """
+    if self.name == 'DP3':
+        pre_configure_hook_aocommon_riscv_target_cpu(self, *args, **kwargs)
+        pre_configure_hook_xsimd_riscv_generic(self, *args, **kwargs)
+    else:
+        raise EasyBuildError("DP3-specific hook triggered for non-DP3 easyconfig?!")
 
 
 def pre_configure_hook_visit(self, *args, **kwargs):
@@ -2863,21 +2853,22 @@ POST_PREPARE_HOOKS = {
 }
 
 PRE_CONFIGURE_HOOKS = {
-    'AOFlagger': pre_configure_hook_AOFlagger_riscv_target_cpu,
+    'AOFlagger': pre_configure_hook_aocommon_riscv_target_cpu,
     'BLIS': pre_configure_hook_BLIS,
     'CMake': pre_configure_hook_cmake_system,
     'CUDA-Samples': pre_configure_hook_CUDA_Samples_test_remove,
+    'DP3': pre_configure_hook_dp3,
     'Dyninst': pre_configure_hook_dyninst,
     'Extrae': pre_configure_hook_extrae,
-    'EveryBeam': pre_configure_hook_EveryBeam_riscv_target_cpu,
+    'EveryBeam': pre_configure_hook_aocommon_riscv_target_cpu,
     'GObject-Introspection': pre_configure_hook_gobject_introspection,
     'Graphviz': pre_configure_hook_graphviz,
     'GRASS': pre_configure_hook_grass,
-    'IDG': pre_configure_hook_IDG_riscv_target_cpu,
+    'IDG': pre_configure_hook_aocommon_riscv_target_cpu,
     'LAMMPS': pre_configure_hook_LAMMPS_zen4_and_aarch64_cuda,
     'libfabric': pre_configure_hook_libfabric_disable_psm3_x86_64_generic,
     'LLVM': pre_configure_hook_llvm,
-    'LofarStMan': pre_configure_hook_LofarStMan_riscv_target_cpu,
+    'LofarStMan': pre_configure_hook_aocommon_riscv_target_cpu,
     'MetaBAT': pre_configure_hook_metabat_filtered_zlib_dep,
     'OpenBLAS': pre_configure_hook_openblas_optarch_generic,
     'OpenMPI': pre_configure_hook_openmpi_ipv6,
@@ -2889,6 +2880,7 @@ PRE_CONFIGURE_HOOKS = {
     'SymEngine': pre_configure_hook_symengine,
     'Visit': pre_configure_hook_visit,
     'WRF': pre_configure_hook_wrf_aarch64,
+    'WSClean': pre_configure_hook_aocommon_riscv_target_cpu,
     'Zoltan': pre_configure_hook_Zoltan,
 }
 
