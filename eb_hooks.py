@@ -513,6 +513,8 @@ def post_prepare_hook_gcc_prefixed_ld_rpath_wrapper(self, *args, **kwargs):
     """
     if self.name == 'GCCcore':
         config_guess = obtain_config_guess()
+        if config_guess is None:
+            raise EasyBuildError('Failed to obtain config.guess')
         system_type, _ = run_cmd(config_guess, log_all=True)
         cmd_prefix = '%s-' % system_type.strip()
         if cmd_prefix.startswith('riscv64-unknown-'):
