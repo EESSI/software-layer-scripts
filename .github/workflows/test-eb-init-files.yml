@@ -1,5 +1,5 @@
 # documentation: https://help.github.com/en/articles/workflow-syntax-for-github-actions
-name: Run checks on EasyBuild hooks script
+name: Run checks on EasyBuild hooks script and related init files
 on:
   push:
   pull_request:
@@ -27,30 +27,46 @@ jobs:
             eessi_stack_version: ${{matrix.EESSI_VERSION}}
             use_eessi_module: true
 
-        - name: Check whether eb_hooks.py script is up-to-date
+        - name: Check whether eb_hooks.py and related files are up-to-date
           if: ${{ github.event_name == 'pull_request' }}
           run: |
-              FILE="eb_hooks.py"
-              TEMP_FILE="$(mktemp)"
+              # Files that have to be up-to-date, as "<path in repository>:<path relative to the directory of the hooks>"
+              # (the hooks are installed in <EESSI prefix>/common/easybuild, the config files in <EESSI prefix>/common/config)
+              FILES=(
+                "common/easybuild/eb_hooks.py:eb_hooks.py"
+                "common/config/eessi_supported_toolchains.toml:../config/eessi_supported_toolchains.toml"
+              )
+              HOOKS_DIR="$(dirname "$(realpath "$EASYBUILD_HOOKS")")"
 
               # Fetch base branch
               git fetch origin ${{ github.base_ref }}
 
-              # Check if the hooks has changed in the PR
-              if git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -q "^$FILE$"; then
-                echo "Hooks changed in PR. Using PR version."
-                cp "$FILE" "$TEMP_FILE"
-              else
-                echo "File not changed in PR. Using default branch version."
-                git show origin/${{ github.base_ref }}:$FILE > "$TEMP_FILE"
-              fi
-
-              # replace <EESSI_VERSION> placeholder (as is also done in install_scripts.sh)
-              sed -i "s/<EESSI_VERSION>/${{matrix.EESSI_VERSION}}/g" "${TEMP_FILE}"
-
-              # Compare the hooks to what is shipped in the repository
               module load EESSI-extend
-              diff "$TEMP_FILE" "$EASYBUILD_HOOKS"
+
+              for ENTRY in "${FILES[@]}"; do
+                FILE="${ENTRY%%:*}"
+                INSTALLED_FILE="$HOOKS_DIR/${ENTRY#*:}"
+                echo "Checking whether $FILE is up-to-date"
+                TEMP_FILE="$(mktemp)"
+
+                # Check if the file has changed in the PR
+                if git diff --name-only origin/${{ github.base_ref }}...HEAD | grep -q "^$FILE$"; then
+                  echo "$FILE changed in PR. Using PR version."
+                  cp "$FILE" "$TEMP_FILE"
+                elif ! git cat-file -e "origin/${{ github.base_ref }}:$FILE" 2>/dev/null; then
+                  echo "$FILE does not exist in the default branch (yet). Using PR version."
+                  cp "$FILE" "$TEMP_FILE"
+                else
+                  echo "$FILE not changed in PR. Using default branch version."
+                  git show origin/${{ github.base_ref }}:$FILE > "$TEMP_FILE"
+                fi
+
+                # replace <EESSI_VERSION> placeholder (as is also done in install_scripts.sh)
+                sed -i "s/<EESSI_VERSION>/${{matrix.EESSI_VERSION}}/g" "${TEMP_FILE}"
+
+                # Compare to what is shipped in the repository
+                diff "$TEMP_FILE" "$INSTALLED_FILE"
+              done
 
   check_eb_hooks_functionality:
     runs-on: ubuntu-24.04
@@ -102,26 +118,26 @@ jobs:
               module load EESSI-extend/${{matrix.EESSI_VERSION}}-easybuild
 
               # Test an easyconfig that should work
-              eb --hooks=$PWD/eb_hooks.py "$COMPATIBLE_EASYCONFIG" --stop fetch
+              eb --hooks=$PWD/common/easybuild/eb_hooks.py "$COMPATIBLE_EASYCONFIG" --stop fetch
               echo "Success for hook with easyconfig $COMPATIBLE_EASYCONFIG with EESSI/${{matrix.EESSI_VERSION}}"
 
               # Now ensure an incompatible easyconfig does not work
-              eb --hooks=$PWD/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch 2>&1 1>/dev/null | grep -q "not supported in EESSI"
+              eb --hooks=$PWD/common/easybuild/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch 2>&1 1>/dev/null | grep -q "not supported in EESSI"
               echo "Found expected failure for hook with easyconfig $INCOMPATIBLE_EASYCONFIG and EESSI/${{matrix.EESSI_VERSION}}"
 
               # Check the override works
-              EESSI_OVERRIDE_TOOLCHAIN_CHECK=1 eb --hooks=$PWD/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch
+              EESSI_OVERRIDE_TOOLCHAIN_CHECK=1 eb --hooks=$PWD/common/easybuild/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch
               echo "Hook ignored via EESSI_OVERRIDE_TOOLCHAIN_CHECK with easyconfig $INCOMPATIBLE_EASYCONFIG and EESSI/${{matrix.EESSI_VERSION}}"
 
               # Now check if we can set a site list of supported toolchains
               export SANITIZED_EESSI_VERSION=$(echo "${{ matrix.EESSI_VERSION }}" | sed 's/\./_/g')
               export EESSI_SITE_TOP_LEVEL_TOOLCHAINS_"$SANITIZED_EESSI_VERSION"='${{matrix.SITE_TOP_LEVEL_TOOLCHAINS}}'
-              eb --hooks=$PWD/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch
+              eb --hooks=$PWD/common/easybuild/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch
               echo "Site supported toolchain from $EESSI_SITE_TOP_LEVEL_TOOLCHAINS successfully used with easyconfig $INCOMPATIBLE_EASYCONFIG and EESSI/${{matrix.EESSI_VERSION}}"
 
               # Make sure an invalid list of dicts fails
               export EESSI_SITE_TOP_LEVEL_TOOLCHAINS_"$SANITIZED_EESSI_VERSION"="Not a list of dicts"
-              eb --hooks=$PWD/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch 2>&1 1>/dev/null | grep -q "does not contain a valid list of dictionaries"
+              eb --hooks=$PWD/common/easybuild/eb_hooks.py "$INCOMPATIBLE_EASYCONFIG" --stop fetch 2>&1 1>/dev/null | grep -q "does not contain a valid list of dictionaries"
               echo "Incorrect format for EESSI_SITE_TOP_LEVEL_TOOLCHAINS caught"
 
   check_inject_gpu_property:
@@ -153,19 +169,19 @@ jobs:
               echo "Running inject_gpu_property tests for EESSI/${{matrix.EESSI_VERSION}}..."
 
               # Control: a non-GPU easyconfig must not receive the gpu property
-              eb --hooks=$PWD/eb_hooks.py --extended-dry-run M4-1.4.19-GCCcore-14.2.0.eb 2>&1 | grep -qiF 'add_property("arch","gpu")' && exit 1
+              eb --hooks=$PWD/common/easybuild/eb_hooks.py --extended-dry-run M4-1.4.19-GCCcore-14.2.0.eb 2>&1 | grep -qiF 'add_property("arch","gpu")' && exit 1
               echo "Non-GPU easyconfig untouched"
 
               # ROCm-LLVM as a direct dependency (rocm-compilers bundle)
               echo "Testing ROCm-LLVM as a direct dependency"
-              OUT=$(eb --hooks=$PWD/eb_hooks.py --extended-dry-run rocm-compilers-19.0.0-ROCm-6.4.1.eb 2>&1)
+              OUT=$(eb --hooks=$PWD/common/easybuild/eb_hooks.py --extended-dry-run rocm-compilers-19.0.0-ROCm-6.4.1.eb 2>&1)
               echo "$OUT" | grep -qiF 'add_property("arch","gpu")'
               echo "$OUT" | grep -qiF 'setenv("EESSIROCMVERSION","6.4.1")'
               echo "Direct ROCm-LLVM dependency detected"
 
               # rocm-compilers as the toolchain
               echo "Testing ROCm-LLVM in a rocm-compilers toolchain"
-              OUT=$(eb --hooks=$PWD/eb_hooks.py --extended-dry-run rocBLAS-4.4.0-rocm-compilers-19.0.0-ROCm-6.4.1.eb 2>&1)
+              OUT=$(eb --hooks=$PWD/common/easybuild/eb_hooks.py --extended-dry-run rocBLAS-4.4.0-rocm-compilers-19.0.0-ROCm-6.4.1.eb 2>&1)
               echo "$OUT" | grep -qiF 'add_property("arch","gpu")'
               echo "$OUT" | grep -qiF 'setenv("EESSIROCMVERSION","6.4.1")'
               echo "rocm-compilers toolchain handled"
@@ -175,7 +191,7 @@ jobs:
               # # rompi as the toolchain (ROCm-LLVM nested inside rocm-compilers bundle)
               # echo "Testing ROCm-LLVM in a rompi toolchain (rocm-compilers bundle)"
               # # added --disable-cleanup-tmpdir to ignore irrelevant EasyBuild cleanup error
-              # OUT=$(eb --hooks=$PWD/eb_hooks.py --extended-dry-run OSU-Micro-Benchmarks-7.5-rompi-2025a.eb 2>&1)
+              # OUT=$(eb --hooks=$PWD/common/easybuild/eb_hooks.py --extended-dry-run OSU-Micro-Benchmarks-7.5-rompi-2025a.eb 2>&1)
               # echo "$OUT" | grep -qiF 'add_property("arch","gpu")'
               # echo "$OUT" | grep -qiF 'setenv("EESSIROCMVERSION","6.4.1")'
               # echo "rompi toolchain handled"
