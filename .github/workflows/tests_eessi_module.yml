@@ -237,7 +237,8 @@ jobs:
           # _after_ any fallbacks
           mkdir -p -v "$EESSI_SITE_SOFTWARE_PATH/$EESSI_ACCELERATOR_TARGET/$eessi_modules_subdir"
           module unload EESSI/${{matrix.EESSI_VERSION}}
-          env | grep -v _ModuleTable | sort > "${module_cycled_file}"
+          # We need special treatment for LC_ALL (and LANG) as that gets special treatment by Lmod
+          env | grep -v _ModuleTable | grep -v LC_ALL | grep -v __LMOD_STACK_LANG | sort > "${module_cycled_file}"
 
           # Now compare the two results (do not expose the files, as they contain the full environment!)
           if (diff "${initial_env_file}" "${module_cycled_file}" > /dev/null); then
