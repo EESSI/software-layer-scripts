@@ -78,10 +78,22 @@ for subdir in ${sw_subdirs}; do
         find ${eessi_version}/software/${os}/${subdir}/modules -type f \! -name '.wh.*' >> ${files_list}
         # module symlinks
         find ${eessi_version}/software/${os}/${subdir}/modules -type l \! -name '.wh.*' >> ${files_list}
-        # module files and symlinks
-        find ${eessi_version}/software/${os}/${subdir}/modules/all -type f,l \! -name '.wh.*' \
-            | grep -v '/\.modulerc\.lua' | sed -e 's/.lua$//' | sed -e 's@.*/modules/all/@@g' | sort -u \
-            >> ${module_files_list}
+        {
+            # module files and symlinks
+            find ${eessi_version}/software/${os}/${subdir}/modules/all -type f,l \! -name '.wh.*' \
+                | grep -v '/\.modulerc\.lua' | sed -e 's/.lua$//' | sed -e 's@.*/modules/all/@@g'
+            # Module aliases defined in .modulerc.lua files, like: module_version("Java/11.0.20", "11")
+            # Only keep aliases for which a software installation directory exists,
+            # since .modulerc.lua files may also define aliases for installations that do have their own module file (e.g. via modextraversions).
+            find ${eessi_version}/software/${os}/${subdir}/modules/all -type f -name '.modulerc.lua' \
+                | xargs -r grep -h '^[[:space:]]*module_version(' \
+                | sed -n -e 's|^[[:space:]]*module_version("\([^/]*\)[^"]*",[[:space:]]*"\([^"]*\)".*|\1\/\2|p' \
+                | while read -r alias; do
+                    if [ -d "${eessi_version}/software/${os}/${subdir}/software/${alias}" ]; then
+                        echo "${alias}"
+                    fi
+                done
+        } | sort -u >> ${module_files_list}
     fi
 
     if [ -d ${eessi_version}/software/${os}/${subdir}/software -a -r ${module_files_list} ]; then
