@@ -71,7 +71,7 @@ jobs:
           check_env_var "EASYBUILD_READ_ONLY_INSTALLDIR" "1"
           check_env_var "EASYBUILD_ALLOW_LOADED_MODULES" "EasyBuild,EESSI-extend"
           check_env_var "EASYBUILD_SYSROOT" "$EESSI_EPREFIX"
-          check_env_var "EASYBUILD_HOOKS" "/cvmfs/software.eessi.io/versions/${{matrix.eessi_version}}/common/easybuild/eb_hooks.py"
+          check_env_var "EASYBUILD_HOOKS" "/cvmfs/software.eessi.io/versions/${{matrix.eessi_version}}/init/easybuild/eb_hooks.py"
           check_env_var "EASYBUILD_RPATH" "1"
           check_env_var "EASYBUILD_FILTER_ENV_VARS" "LD_LIBRARY_PATH"
           # check some specific ones
