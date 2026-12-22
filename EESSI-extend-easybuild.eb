@@ -72,7 +72,7 @@ modextravars = {
 # Need a few other variables, but they are more dynamic
 # EASYBUILD_SYSROOT=${EPREFIX}
 # EASYBUILD_PREFIX=${WORKDIR}/easybuild
-# EASYBUILD_HOOKS=${EESSI_PREFIX}/init/easybuild/eb_hooks.py
+# EASYBUILD_HOOKS=${EESSI_PREFIX}/common/easybuild/eb_hooks.py
 # EASYBUILD_INSTALLPATH=${EESSI_PREFIX}/software/${EESSI_OS_TYPE}/${EESSI_SOFTWARE_SUBDIR}
 # EASYBUILD_SOURCEPATH=${WORKDIR}/easybuild/sources:${EESSI_SOURCEPATH}
 #
@@ -204,12 +204,11 @@ end
 setenv ("EASYBUILD_SYSROOT", sysroot)
 setenv ("EASYBUILD_PREFIX", pathJoin(working_dir, "easybuild"))
 setenv ("EASYBUILD_INSTALLPATH", easybuild_installpath)
-eessi_init_prefix = os.getenv("EESSI_INIT_PREFIX") or pathJoin(os.getenv("EESSI_PREFIX"), "init")
 eessi_easybuild_hooks_override = os.getenv("EESSI_EASYBUILD_HOOKS_OVERRIDE")
 if (eessi_easybuild_hooks_override ~= nil) then
   setenv ("EASYBUILD_HOOKS", eessi_easybuild_hooks_override)
 else
-  setenv ("EASYBUILD_HOOKS", pathJoin(eessi_init_prefix, "easybuild", "eb_hooks.py"))
+  setenv ("EASYBUILD_HOOKS", pathJoin(os.getenv("EESSI_PREFIX"), "common", "easybuild", "eb_hooks.py"))
 end
 
 -- Make sure to use the general umask that allows a global read
