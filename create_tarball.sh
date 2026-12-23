@@ -59,8 +59,14 @@ if [ -d ${eessi_version}/scripts ]; then
 fi
 
 # also include init, which is also copied by install_scripts.sh
+# (symlinks are included too, e.g. init/easybuild/eb_hooks.py is a symlink to common/easybuild/eb_hooks.py)
 if [ -d ${eessi_version}/init ]; then
-    find ${eessi_version}/init -type f \! -name '.wh.*' >> ${files_list}
+    find ${eessi_version}/init -type f,l \! -name '.wh.*' >> ${files_list}
+fi
+
+# also include common (EasyBuild hooks and configuration files), which is also copied by install_scripts.sh
+if [ -d ${eessi_version}/common ]; then
+    find ${eessi_version}/common -type f,l \! -name '.wh.*' >> ${files_list}
 fi
 
 # consider both CPU-only and accelerator subdirectories (if an accelerator was configured)
