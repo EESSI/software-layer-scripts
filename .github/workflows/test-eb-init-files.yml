@@ -36,12 +36,13 @@ jobs:
                 "common/easybuild/eb_hooks.py:eb_hooks.py"
                 "common/config/eessi_supported_toolchains.toml:../config/eessi_supported_toolchains.toml"
               )
-              HOOKS_DIR="$(dirname "$(realpath "$EASYBUILD_HOOKS")")"
 
               # Fetch base branch
               git fetch origin ${{ github.base_ref }}
 
+              # EASYBUILD_HOOKS is set by the EESSI-extend module, so load it before using it
               module load EESSI-extend
+              HOOKS_DIR="$(dirname "$(realpath "$EASYBUILD_HOOKS")")"
 
               for ENTRY in "${FILES[@]}"; do
                 FILE="${ENTRY%%:*}"
