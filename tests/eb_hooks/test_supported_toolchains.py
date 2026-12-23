@@ -12,12 +12,12 @@ except ImportError:  # Python < 3.11
     import tomli as tomllib
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-sys.path.insert(0, REPO_ROOT)
+sys.path.insert(0, os.path.join(REPO_ROOT, 'common', 'easybuild'))
 
 import eb_hooks  # noqa: E402
 from easybuild.tools.build_log import EasyBuildError  # noqa: E402
 
-TOOLCHAINS_FILE = os.path.join(REPO_ROOT, 'eessi_supported_toolchains.toml')
+TOOLCHAINS_FILE = os.path.join(REPO_ROOT, 'common', 'config', 'eessi_supported_toolchains.toml')
 ENVVAR = 'EESSI_SUPPORTED_TOOLCHAINS_FILE'
 
 
@@ -56,13 +56,18 @@ DEFAULT_FILENAME = 'eessi_supported_toolchains.toml'
 
 @pytest.fixture
 def default_dir(monkeypatch, tmp_path):
-    """Make the 'directory of eb_hooks.py' (i.e. the default location of the TOML file) an empty temporary dir."""
-    monkeypatch.setattr(eb_hooks, '__file__', str(tmp_path / 'eb_hooks.py'))
-    return tmp_path
+    """
+    Mock the layout <prefix>/common/{easybuild,config} in a temporary dir, with eb_hooks.py located in 'easybuild'.
+    Returns the (empty) 'config' dir, i.e. the default location of the TOML file.
+    """
+    (tmp_path / 'easybuild').mkdir()
+    (tmp_path / 'config').mkdir()
+    monkeypatch.setattr(eb_hooks, '__file__', str(tmp_path / 'easybuild' / 'eb_hooks.py'))
+    return tmp_path / 'config'
 
 
 def test_load_default_location(default_dir):
-    """Without the environment variable, the file next to eb_hooks.py is used."""
+    """Without the environment variable, the file in ../config relative to eb_hooks.py is used."""
     write_file(default_dir / DEFAULT_FILENAME, '''
         "2099.01" = [
             # comments are the reason for using TOML

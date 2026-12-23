@@ -222,12 +222,20 @@ if [[ -d ${host_injections_easystacks_dir} ]]; then
     copy_files_by_list ${host_injections_easystacks_dir} ${INSTALL_PREFIX}/scripts/gpu_support/nvidia/easystacks "${host_injections_easystacks[@]}"
 fi
 
-# Copy over EasyBuild hooks file used for installations (and the files it needs, which have to be located next to it)
-easybuild_init_files=(
-    eb_hooks.py
-    eessi_supported_toolchains.toml
-)
-copy_files_by_list ${TOPDIR} ${INSTALL_PREFIX}/init/easybuild "${easybuild_init_files[@]}"
+# Copy over EasyBuild hooks file used for installations, and the (architecture-independent) files it needs.
+# The hooks find the config files through a path relative to their own location (../config).
+copy_files_by_list ${TOPDIR}/common/easybuild ${INSTALL_PREFIX}/common/easybuild eb_hooks.py
+copy_files_by_list ${TOPDIR}/common/config ${INSTALL_PREFIX}/common/config eessi_supported_toolchains.toml
+
+# The hooks used to be located in init/easybuild. EESSI-extend modules that were installed before the hooks were moved
+# still point to that location, so keep a symlink there for backwards compatibility.
+# TODO: remove this once all EESSI-extend modules have been rebuilt to point to common/easybuild/eb_hooks.py
+legacy_hooks_dir=${INSTALL_PREFIX}/init/easybuild
+legacy_hooks_target=../../common/easybuild/eb_hooks.py
+mkdir -p ${legacy_hooks_dir}
+if [[ "$(readlink ${legacy_hooks_dir}/eb_hooks.py)" != "${legacy_hooks_target}" ]]; then
+    ln -sfn ${legacy_hooks_target} ${legacy_hooks_dir}/eb_hooks.py
+fi
 
 # replace version placeholders in scripts;
 # note: the commands below are always run, regardless of whether the scripts were changed,
@@ -245,4 +253,4 @@ done
 sed_update_if_changed "s@/<EESSI_VERSION>/@/${EESSI_VERSION}/@g" ${INSTALL_PREFIX}/init/modules/EESSI/${EESSI_VERSION}.lua
 
 # replace EESSI version used in EasyBuild hooks
-sed_update_if_changed "s@/eessi-<EESSI_VERSION>/@/eessi-${EESSI_VERSION}/@g" ${INSTALL_PREFIX}/init/easybuild/eb_hooks.py
+sed_update_if_changed "s@/eessi-<EESSI_VERSION>/@/eessi-${EESSI_VERSION}/@g" ${INSTALL_PREFIX}/common/easybuild/eb_hooks.py

@@ -568,6 +568,24 @@ if [[ $USE_CHECK_BUILD_ARTEFACTS_SCRIPT -eq 0 ]]; then
             fi
             comment_artifacts_list="${comment_artifacts_list}</pre>"
         done
+
+        # entries that are not covered by any of the lists above, i.e. everything that is not located under any of
+        # the prefixes (e.g. init, scripts, common, or files in the software directory of another architecture)
+        global_other_entries=$(cat ${tmpfile})
+        for prefix in "${prefixes[@]}"; do
+            global_other_entries=$(echo "${global_other_entries}" | grep -v -F "${prefix}")
+        done
+        global_other_sorted=$(echo "${global_other_entries}" | sed -e '/^$/d' | sort -u)
+        comment_artifacts_list="${comment_artifacts_list}$(print_br_item 'other, outside of ___ITEM___' "$(printf "%s, " "${prefixes[@]}" | sed -e 's/, $//')")"
+        comment_artifacts_list="${comment_artifacts_list}<pre>"
+        if [[ ! -z ${global_other_sorted} ]]; then
+            while IFS= read -r other ; do
+                comment_artifacts_list="${comment_artifacts_list}$(print_br_item '<code>__ITEM__</code>' "${other}")"
+            done <<< "${global_other_sorted}"
+        else
+            comment_artifacts_list="${comment_artifacts_list}$(print_br_item '__ITEM__' 'no other files in tarball')"
+        fi
+        comment_artifacts_list="${comment_artifacts_list}</pre>"
     else
         comment_artifacts_list="${comment_artifacts_list}$(print_dd_item 'No artefacts were created or found.' '')"
     fi
