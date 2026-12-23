@@ -1,4 +1,9 @@
 #!/bin/bash
+# Comment 2026-12-23: This script seems to be useful for bootstrapping a new repository and
+# https://github.com/EESSI/software-layer-scripts/commit/72972b6c8424c42d719ed25cb6840603a94e931f
+# suggests it may have been used for the original bootstrap of software.eessi.io
+# However, it is undocumented, and unclear if this is still actively used
+# If this needs to be used again, please test carefully if it still does what it is supposed to do
 
 set -eo pipefail
 
@@ -43,6 +48,16 @@ tartmp=$(mktemp -t -d scripts.XXXXX)
 mkdir "${tartmp}/${version}"
 tarname="eessi-${version}-scripts-$(date +%s).tar.gz"
 curl -Ls ${SOFTWARE_LAYER_SCRIPTS_TARBALL_URL} | tar xzf - -C "${tartmp}/${version}" --strip-components=1 --no-wildcards-match-slash --wildcards '*/scripts/'
+tar czf "${tarname}" -C "${tartmp}" "${version}"
+rm -rf "${tartmp}"
+
+echo_green "Done! Created tarball ${tarname}."
+
+# Create tarball of common directory (EasyBuild hooks and configuration files)
+tartmp=$(mktemp -t -d common.XXXXX)
+mkdir "${tartmp}/${version}"
+tarname="eessi-${version}-common-$(date +%s).tar.gz"
+curl -Ls ${SOFTWARE_LAYER_SCRIPTS_TARBALL_URL} | tar xzf - -C "${tartmp}/${version}" --strip-components=1 --no-wildcards-match-slash --wildcards '*/common/'
 tar czf "${tarname}" -C "${tartmp}" "${version}"
 rm -rf "${tartmp}"
 
