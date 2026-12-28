@@ -47,17 +47,12 @@ toolchain = SYSTEM
 # All the dependencies we filter in EESSI
 local_deps_to_filter = "binutils,bzip2,DBus,flex,gettext,gperf,help2man,intltool,libreadline,makeinfo,ncurses,NVPL,ParMETIS,util-linux,XZ,zlib"
 
-# Filter extra dependencies based on CPU family
-local_arch_specific_deps_to_filter = {'aarch64': ',Yasm', 'riscv64': ',Yasm', 'x86_64': ''}
-local_deps_to_filter += local_arch_specific_deps_to_filter[ARCH]
-
 # Only filter Autotools & co for EESSI 2023.06
 if version == '2023.06':
     local_deps_to_filter += ",Autoconf,Automake,Autotools,libtool,M4"
 
 # Set the universal EasyBuild variables
 modextravars = {
-    'EASYBUILD_FILTER_DEPS': local_deps_to_filter,
     'EASYBUILD_IGNORE_OSDEPS': '1',
     'EASYBUILD_DEBUG': '1',
     'EASYBUILD_TRACE': '1',
@@ -81,7 +76,23 @@ modextravars = {
 # EASYBUILD_GROUP_WRITABLE_INSTALLDIR
 # EASYBUILD_UMASK
 # EASYBUILD_STICKY_BIT
-modluafooter = """
+
+# There is a single, common module per EESSI version for all CPU targets (the module in each target's modules directory is a
+# symlink to it, see load_eessi_extend_module.sh). Hence, anything that depends on ARCH (or anything else that is
+# specific to the build host) must be determined when the module is loaded, not when it is built.
+# local_deps_to_filter is specific on EESSI version, but that is known at build time since we build one module per
+# EESSI version, so this does NOT need to be defered to runtime logic in the modulefile.
+local_filter_deps_footer = """
+-- Some dependencies are only filtered for specific CPU families
+local filter_deps = "%s"
+local cpu_family = os.getenv("EESSI_CPU_FAMILY")
+if (cpu_family == "aarch64" or cpu_family == "riscv64") then
+  filter_deps = filter_deps .. ",Yasm"
+end
+setenv ("EASYBUILD_FILTER_DEPS", filter_deps)
+""" % local_deps_to_filter
+
+modluafooter = local_filter_deps_footer + """
 if (mode() == "load") then
   -- Use a working directory for temporary build files
   if (os.getenv("WORKING_DIR") == nil) then

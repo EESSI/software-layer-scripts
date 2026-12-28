@@ -61,14 +61,35 @@ if [ $? -ne 0 ]; then
     exit 3
 fi
 
+# For CVMFS installations into EESSI itself, there is a single, common EESSI-extend installation per EESSI version
+# for all CPU targets: it is installed under ${EESSI_PREFIX}/common, and the module file in the modules directory of each
+# CPU target is a symlink to it. Other installations (e.g. site installations) keep their own installation.
+eessi_extend_subpath=modules/all/EESSI-extend/${EESSI_EXTEND_VERSION}.lua
+eessi_extend_installpath=${EASYBUILD_INSTALLPATH}
+use_common_eessi_extend=false
+if [[ -n "${EESSI_CVMFS_INSTALL}" && "${EASYBUILD_INSTALLPATH}" == "${EESSI_PREFIX}/software/"* ]]; then
+    use_common_eessi_extend=true
+    eessi_extend_installpath=${EESSI_PREFIX}/common
+fi
+
 echo ">> Checking for EESSI-extend module..."
+
+common_eessi_extend_found=false
+if [[ "${use_common_eessi_extend}" = true && -f "${eessi_extend_installpath}/${eessi_extend_subpath}" ]]; then
+    common_eessi_extend_found=true
+fi
 
 ml_av_eessi_extend_out=${TMPDIR}/ml_av_eessi_extend.out
 # need to use --ignore_cache to avoid the case that the module was removed (to be
 # rebuilt) but it is still in the cache
 module --ignore_cache avail 2>&1 | grep -i EESSI-extend/${EESSI_EXTEND_VERSION} &> ${ml_av_eessi_extend_out}
-if [[ $? -eq 0 ]]; then
-    echo_green ">> Module for EESSI-extend/${EESSI_EXTEND_VERSION} found!"
+# a common installation counts as found, even if there is no module for this CPU target (yet)
+if [[ $? -eq 0 ]] || [[ "${common_eessi_extend_found}" = true ]]; then
+    if [[ "${common_eessi_extend_found}" = true ]]; then
+        echo_green ">> Common module for EESSI-extend/${EESSI_EXTEND_VERSION} found at ${eessi_extend_installpath}/${eessi_extend_subpath}"
+    else
+        echo_green ">> Module for EESSI-extend/${EESSI_EXTEND_VERSION} found!"
+    fi
     install_eessi_extend=false
     rebuild_eessi_extend=false
     # $PR_DIFF should be set by the calling script (EESSI-install-software.sh)
@@ -101,7 +122,7 @@ if [ "${install_eessi_extend}" = true ] || [ "${rebuild_eessi_extend}" = true ];
         export EASYBUILD_PREFIX=${TMPDIR}/easybuild
         export EASYBUILD_READ_ONLY_INSTALLDIR=1
 
-        echo ">> Final installation in ${EASYBUILD_INSTALLPATH}..."
+        echo ">> Final installation of EasyBuild in ${EASYBUILD_INSTALLPATH}..."
         export PATH=${EB_TMPDIR}/bin:${PATH}
         export PYTHONPATH=$(ls -d ${EB_TMPDIR}/lib/python*/site-packages):${PYTHONPATH}
         # EESSI-extend also needs EasyBuild to be installed as a module, so install the latest release
@@ -111,15 +132,23 @@ if [ "${install_eessi_extend}" = true ] || [ "${rebuild_eessi_extend}" = true ];
         ${EB} --install-latest-eb-release 2>&1 | tee ${eb_install_out}
         check_exit_code $? "${ok_msg}" "${fail_msg}"
         # Now install EESSI-extend
+        # We can safely overwrite EASYBUILD_INSTALLPATH temporarily without it leaking, because we install in a subshell
+        # (the symlink for this CPU target is created afterwards, and needs the original value)
+        export EASYBUILD_INSTALLPATH=${eessi_extend_installpath}
         eessi_install_out=${TMPDIR}/eessi_install.out
         ok_msg="EESSI-extend/${EESSI_EXTEND_VERSION} installed, let's go!"
         fail_msg="Installing EESSI-extend/${EESSI_EXTEND_VERSION} failed, that's not good... (output: ${eessi_install_out})"
 
         eb_args=""
-        if [ "${rebuild_eessi_extend}" = true ]; then
-            eb_args+="--rebuild"
+        if [[ -n "${EESSI_EASYBUILD_HOOKS_OVERRIDE}" ]]; then
+            # use the same EasyBuild hooks as for the other installations, so that (for CVMFS installations of EESSI
+            # 2025.06 and newer) a copy of the 'easybuild' directory is stored in the 'reprod' directory of the stack
+            eb_args="--hooks=${EESSI_EASYBUILD_HOOKS_OVERRIDE}"
         fi
-        echo ">> Installing EESSI-extend with '${EB} ${eb_args} ${EESSI_EXTEND_EASYCONFIG}'..."
+        if [ "${rebuild_eessi_extend}" = true ]; then
+            eb_args+=" --rebuild"
+        fi
+        echo ">> Installing EESSI-extend in ${EASYBUILD_INSTALLPATH} with '${EB} ${eb_args} ${EESSI_EXTEND_EASYCONFIG}'..."
         ${EB} ${eb_args} "${EESSI_EXTEND_EASYCONFIG}" 2>&1 | tee ${eessi_install_out}
         check_exit_code $? "${ok_msg}" "${fail_msg}"
     )
@@ -129,6 +158,23 @@ if [ "${install_eessi_extend}" = true ] || [ "${rebuild_eessi_extend}" = true ];
     export PYTHONPATH=${ORIG_PYTHONPATH}
     unset EB_TMPDIR ORIG_PATH ORIG_PYTHONPATH
 
+fi
+
+# Make sure the module for this CPU target is a symlink to the common one
+if [ "${use_common_eessi_extend}" = true ] && [ -f "${eessi_extend_installpath}/${eessi_extend_subpath}" ]; then
+    eessi_extend_link=${EASYBUILD_INSTALLPATH}/${eessi_extend_subpath}
+    # Check if the symlink already exists AND if it points to the expected target in the common directory (to which
+    # eessi_extend_installpath points). If not, (re)create it.
+    if ! [[ -L "${eessi_extend_link}" && "${eessi_extend_link}" -ef "${eessi_extend_installpath}/${eessi_extend_subpath}" ]]; then
+        echo ">> Linking ${eessi_extend_link} to the common EESSI-extend module"
+        mkdir -p $(dirname ${eessi_extend_link})
+        ln -sf ${eessi_extend_installpath}/${eessi_extend_subpath} ${eessi_extend_link}
+        check_exit_code $? "Created ${eessi_extend_link}" "Failed to create symlink ${eessi_extend_link}"
+    fi
+fi
+
+# Check that the module is now indeed available (it should be); otherwise, error out
+if [ "${install_eessi_extend}" = true ] || [ "${rebuild_eessi_extend}" = true ]; then
     module --ignore_cache avail EESSI-extend/${EESSI_EXTEND_VERSION} &> ${ml_av_eessi_extend_out}
     if [[ $? -eq 0 ]]; then
         echo_green ">> EESSI-extend/${EESSI_EXTEND_VERSION} module installed!"
@@ -140,4 +186,5 @@ fi
 echo ">> Loading EESSI-extend/${EESSI_EXTEND_VERSION} module..."
 module --ignore_cache load EESSI-extend/${EESSI_EXTEND_VERSION}
 
-unset EESSI_EXTEND_VERSION
+unset EESSI_EXTEND_VERSION eessi_extend_subpath eessi_extend_installpath eessi_extend_link
+unset use_common_eessi_extend common_eessi_extend_found
