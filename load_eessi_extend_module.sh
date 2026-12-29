@@ -160,17 +160,22 @@ if [ "${install_eessi_extend}" = true ] || [ "${rebuild_eessi_extend}" = true ];
 
 fi
 
-# Make sure the module for this CPU target is a symlink to the common one
+# Make sure the modules for this CPU target are symlinks to the common one. Besides the one in modules/all, EasyBuild also
+# creates one in modules/<moduleclass>, so mirror all EESSI-extend module files that exist in the common directory
 if [ "${use_common_eessi_extend}" = true ] && [ -f "${eessi_extend_installpath}/${eessi_extend_subpath}" ]; then
-    eessi_extend_link=${EASYBUILD_INSTALLPATH}/${eessi_extend_subpath}
-    # Check if the symlink already exists AND if it points to the expected target in the common directory (to which
-    # eessi_extend_installpath points). If not, (re)create it.
-    if ! [[ -L "${eessi_extend_link}" && "${eessi_extend_link}" -ef "${eessi_extend_installpath}/${eessi_extend_subpath}" ]]; then
-        echo ">> Linking ${eessi_extend_link} to the common EESSI-extend module"
-        mkdir -p $(dirname ${eessi_extend_link})
-        ln -sf ${eessi_extend_installpath}/${eessi_extend_subpath} ${eessi_extend_link}
-        check_exit_code $? "Created ${eessi_extend_link}" "Failed to create symlink ${eessi_extend_link}"
-    fi
+    eessi_extend_target=${eessi_extend_installpath}/${eessi_extend_subpath}
+    for common_module in ${eessi_extend_installpath}/modules/*/EESSI-extend/${EESSI_EXTEND_VERSION}.lua; do
+        # same relative path (e.g. modules/devel/EESSI-extend/<version>.lua), but in the prefix of this CPU target
+        eessi_extend_link=${EASYBUILD_INSTALLPATH}/${common_module#${eessi_extend_installpath}/}
+        # Check if the symlink already exists AND if it points directly to the module file in the common directory.
+        # If not, (re)create it.
+        if [[ "$(readlink "${eessi_extend_link}")" != "${eessi_extend_target}" ]]; then
+            echo ">> Linking ${eessi_extend_link} to the common EESSI-extend module"
+            mkdir -p $(dirname ${eessi_extend_link})
+            ln -sf ${eessi_extend_target} ${eessi_extend_link}
+            check_exit_code $? "Created ${eessi_extend_link}" "Failed to create symlink ${eessi_extend_link}"
+        fi
+    done
 fi
 
 # Check that the module is now indeed available (it should be); otherwise, error out
@@ -186,5 +191,5 @@ fi
 echo ">> Loading EESSI-extend/${EESSI_EXTEND_VERSION} module..."
 module --ignore_cache load EESSI-extend/${EESSI_EXTEND_VERSION}
 
-unset EESSI_EXTEND_VERSION eessi_extend_subpath eessi_extend_installpath eessi_extend_link
+unset EESSI_EXTEND_VERSION eessi_extend_subpath eessi_extend_installpath eessi_extend_target eessi_extend_link common_module
 unset use_common_eessi_extend common_eessi_extend_found
