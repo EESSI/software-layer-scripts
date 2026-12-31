@@ -305,7 +305,7 @@ elif [[ -n "${EESSI_SKIP_NATIVE_FLAGS_CHECK}" ]]; then
 else
     ${TOPDIR}/scripts/native_flags/check_native_flags.sh
     check_exit_code $? ">> Native compiler flags on this build host are OK" \
-        "Native compiler flags check failed, refusing to build on this host (set \$EESSI_SKIP_NATIVE_FLAGS_CHECK to override)"
+        "Native compiler flags check failed, refusing to build on this host (set \$EESSI_SKIP_NATIVE_FLAGS_CHECK to override; if running via run_in_compat_layer_env.sh, set \$EESSI_PROPAGATE_INTO_PREFIX_EESSI_SKIP_NATIVE_FLAGS_CHECK instead)"
 fi
 
 # avoid that pyc files for EasyBuild are stored in EasyBuild installation directory

@@ -30,6 +30,9 @@
 #   EESSI_NATIVE_FLAGS_REFERENCE_DIR      - override location of the reference files
 #   EESSI_NATIVE_FLAGS_ALLOW_MISSING_REFERENCE - if set, a missing reference file only results in a warning
 #                                                (by default, it is treated as an error)
+#
+# When running via run_in_compat_layer_env.sh, prefix these variable names with EESSI_PROPAGATE_INTO_PREFIX_,
+# otherwise they are not passed on into the Prefix environment.
 
 SCRIPT_DIR=$(dirname $(realpath ${BASH_SOURCE[0]}))
 TOPDIR=$(realpath ${SCRIPT_DIR}/../..)
@@ -219,6 +222,7 @@ if [[ ${#missing[@]} -gt 0 ]]; then
         echo_yellow ">> WARNING: ${msg}"
     else
         msg="${msg} Set \$EESSI_NATIVE_FLAGS_ALLOW_MISSING_REFERENCE to only print a warning instead."
+        msg="${msg} If running via run_in_compat_layer_env.sh, set \$EESSI_PROPAGATE_INTO_PREFIX_EESSI_NATIVE_FLAGS_ALLOW_MISSING_REFERENCE instead."
         fatal_error "${msg}"
     fi
 fi
