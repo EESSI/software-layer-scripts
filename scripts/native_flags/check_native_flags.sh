@@ -120,7 +120,7 @@ echo ">> Checking native compiler flags for CPU target ${EESSI_SOFTWARE_SUBDIR} 
 echo ">> Native architecture flag: ${native_flag}"
 
 # use the same file as eb_hooks.py (which can be configured through $EESSI_SUPPORTED_TOOLCHAINS_FILE)
-supported_toolchains_file=${EESSI_SUPPORTED_TOOLCHAINS_FILE:-${TOPDIR}/eessi_supported_toolchains.toml}
+supported_toolchains_file=${EESSI_SUPPORTED_TOOLCHAINS_FILE:-${TOPDIR}/common/config/eessi_supported_toolchains.toml}
 toolchains=$(python3 ${SCRIPT_DIR}/get_supported_toolchains.py ${supported_toolchains_file} ${EESSI_VERSION})
 check_exit_code $? ">> Supported toolchains in EESSI ${EESSI_VERSION}: $(echo ${toolchains})" \
     "Failed to determine supported toolchains for EESSI ${EESSI_VERSION}"
