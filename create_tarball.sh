@@ -99,7 +99,11 @@ for subdir in ${sw_subdirs}; do
         # installation directories), the procedure will likely not work.
         for package_version in $(cat ${module_files_list}); do
             echo "handling ${package_version}"
-            find ${eessi_version}/software/${os}/${subdir}/software/${package_version} -maxdepth 0 -type d \! -name '.wh.*' >> ${files_list}
+            # Some modules may have changed without changing the associated software directory, e.g. with a --module-only
+            # installation. This check guards against the 'find' command failing in that case.
+            if [ -d ${eessi_version}/software/${os}/${subdir}/software/${package_version} ]; then
+                find ${eessi_version}/software/${os}/${subdir}/software/${package_version} -maxdepth 0 -type d \! -name '.wh.*' >> ${files_list}
+            fi
             # if there is a directory for this installation in the stack's reprod directory, include that too
             if [ -d ${eessi_version}/software/${os}/${subdir}/reprod/${package_version} ]; then
                 find ${eessi_version}/software/${os}/${subdir}/reprod/${package_version} -maxdepth 0 -type d \! -name '.wh.*' >> ${files_list}
