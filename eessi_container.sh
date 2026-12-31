@@ -602,11 +602,19 @@ CONTAINER_URL_FMT=".*://(.*)"
 if [[ ${CONTAINER} =~ ${CONTAINER_URL_FMT} ]]; then
     # replace ':', '-', '/' with '_' in match (everything after ://) and append .sif
     CONTAINER_IMG="$(echo ${BASH_REMATCH[1]} | sed 's/[:\/-]/_/g').sif"
+    # $EESSI_CONTAINER_ARCH (e.g. arm64, set by bot/build.sh for emulated builds) selects the
+    # architecture to pull; include it in the image name so an image for another architecture
+    # (e.g. from a resumed session) is never reused
+    PULL_ARCH_ARGS=()
+    if [[ -n "${EESSI_CONTAINER_ARCH}" ]]; then
+        CONTAINER_IMG="${CONTAINER_IMG%.sif}_${EESSI_CONTAINER_ARCH}.sif"
+        PULL_ARCH_ARGS=("--arch" "${EESSI_CONTAINER_ARCH}")
+    fi
     # pull container to ${EESSI_TMPDIR} if it is not there yet (i.e. when
     # resuming from a previous session)
     if [[ ! -x ${EESSI_TMPDIR}/${CONTAINER_IMG} ]]; then
-        echo "Pulling container image from ${CONTAINER} to ${EESSI_TMPDIR}/${CONTAINER_IMG}"
-        singularity ${RUN_QUIET} pull ${EESSI_TMPDIR}/${CONTAINER_IMG} ${CONTAINER}
+        echo "Pulling container image from ${CONTAINER} to ${EESSI_TMPDIR}/${CONTAINER_IMG} ${PULL_ARCH_ARGS[*]}"
+        singularity ${RUN_QUIET} pull "${PULL_ARCH_ARGS[@]}" ${EESSI_TMPDIR}/${CONTAINER_IMG} ${CONTAINER}
     else
         echo "Reusing existing container image ${EESSI_TMPDIR}/${CONTAINER_IMG}"
     fi
@@ -1038,6 +1046,15 @@ if [ ! -z ${EESSI_SOFTWARE_SUBDIR_OVERRIDE} ]; then
     export SINGULARITYENV_EESSI_SOFTWARE_SUBDIR_OVERRIDE=${EESSI_SOFTWARE_SUBDIR_OVERRIDE}
     # also specify via $APPTAINERENV_* (future proof, cfr. https://apptainer.org/docs/user/latest/singularity_compatibility.html#singularity-environment-variable-compatibility)
     export APPTAINERENV_EESSI_SOFTWARE_SUBDIR_OVERRIDE=${EESSI_SOFTWARE_SUBDIR_OVERRIDE}
+fi
+
+# pass the CPU model to emulate into the container (emulated builds, see scripts/qemu_emulation.sh).
+# QEMU user-mode emulation (started by the kernel via binfmt_misc for every binary in the container)
+# reads $QEMU_CPU; it is inherited by all child processes
+if [[ -n "${EESSI_QEMU_CPU}" ]]; then
+    export SINGULARITYENV_QEMU_CPU="${EESSI_QEMU_CPU}"
+    export APPTAINERENV_QEMU_CPU="${EESSI_QEMU_CPU}"
+    [[ ${VERBOSE} -eq 1 ]] && echo "QEMU_CPU=${EESSI_QEMU_CPU} (passed into container)"
 fi
 
 # For Apptainer 1.5+, Apptainer includes system library locations in LD_LIBRARY_PATH

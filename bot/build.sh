@@ -48,6 +48,7 @@ software_layer_dir=$(dirname $(dirname $(realpath $0)))
 # source utils.sh and cfg_files.sh
 source $software_layer_dir/scripts/utils.sh
 source $software_layer_dir/scripts/cfg_files.sh
+source $software_layer_dir/scripts/qemu_emulation.sh
 
 # defaults
 export JOB_CFG_FILE="${JOB_CFG_FILE_OVERRIDE:=cfg/job.cfg}"
@@ -212,6 +213,17 @@ EESSI_SOFTWARE_SUBDIR_OVERRIDE=${EESSI_SOFTWARE_SUBDIR_OVERRIDE:-${CPU_TARGET}}
 export EESSI_SOFTWARE_SUBDIR_OVERRIDE
 echo "bot/build.sh: EESSI_SOFTWARE_SUBDIR_OVERRIDE='${EESSI_SOFTWARE_SUBDIR_OVERRIDE}'"
 
+# if we build for a different CPU family than the one of the build host (e.g. 'on:arch=icelake for:arch=aarch64/neoverse_n1'),
+# use QEMU user-mode emulation; sets EESSI_EMULATED, EESSI_TARGET_CPU_FAMILY, EESSI_CONTAINER_ARCH and EESSI_QEMU_CPU
+eessi_setup_emulation "${EESSI_SOFTWARE_SUBDIR_OVERRIDE}" "${HOST_ARCH}"
+# keep cached container images separate per CPU family of the *container*
+if [[ -n "${SINGULARITY_CACHEDIR}" && -n "${EESSI_EMULATED}" ]]; then
+    SINGULARITY_CACHEDIR="${SINGULARITY_CACHEDIR%/${HOST_ARCH}}/${EESSI_TARGET_CPU_FAMILY}"
+    export SINGULARITY_CACHEDIR
+    mkdir -p ${SINGULARITY_CACHEDIR}
+    echo "bot/build.sh: SINGULARITY_CACHEDIR='${SINGULARITY_CACHEDIR}' (emulated build)"
+fi
+
 # Set timezone (TZ) to avoid issues like https://github.com/EESSI/software-layer/pull/1930#issuecomment-7101975801
 # Note that both GLIBC and GLib respect TZ
 export EESSI_PROPAGATE_INTO_PREFIX_TZ=${EESSI_PROPAGATE_INTO_PREFIX_TZ:-UTC}
@@ -259,7 +271,8 @@ if [[ -n "${EESSI_CVMFS_COMPAT_REPO}" && -n "${EESSI_VERSION_OVERRIDE:-$EESSI_VE
     EESSI_COMPAT_VERSION=${EESSI_VERSION_OVERRIDE:-$EESSI_VERSION}
     # Cut off any version suffix (2025.06-001 -> 2025.06)
     EESSI_COMPAT_VERSION=${EESSI_COMPAT_VERSION%-*}
-    export EESSI_COMPAT_LAYER_DIR_OVERRIDE="${EESSI_CVMFS_COMPAT_REPO}/versions/${EESSI_COMPAT_VERSION}/compat/linux/$(uname -m)"
+    # use the CPU family of the target (not of the build host), they differ for emulated builds
+    export EESSI_COMPAT_LAYER_DIR_OVERRIDE="${EESSI_CVMFS_COMPAT_REPO}/versions/${EESSI_COMPAT_VERSION}/compat/linux/${EESSI_TARGET_CPU_FAMILY}"
     msg="bot:build.sh: Set EESSI_COMPAT_LAYER_DIR_OVERRIDE to $EESSI_COMPAT_LAYER_DIR_OVERRIDE since both EESSI_CVMFS_COMPAT_REPO"
     msg="$msg (${EESSI_CVMFS_COMPAT_REPO}) and EESSI_VERSION_OVERRIDE (${EESSI_VERSION_OVERRIDE}) are defined"
     echo "$msg"

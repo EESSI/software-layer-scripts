@@ -35,6 +35,7 @@ set -e
 # source utils.sh and cfg_files.sh
 source scripts/utils.sh
 source scripts/cfg_files.sh
+source scripts/qemu_emulation.sh
 
 # defaults
 export JOB_CFG_FILE="${JOB_CFG_FILE_OVERRIDE:=./cfg/job.cfg}"
@@ -173,6 +174,15 @@ EESSI_SOFTWARE_SUBDIR_OVERRIDE=$(cfg_get_value "architecture" "software_subdir")
 EESSI_SOFTWARE_SUBDIR_OVERRIDE=${EESSI_SOFTWARE_SUBDIR_OVERRIDE:-${CPU_TARGET}}
 export EESSI_SOFTWARE_SUBDIR_OVERRIDE
 echo "bot/test.sh: EESSI_SOFTWARE_SUBDIR_OVERRIDE='${EESSI_SOFTWARE_SUBDIR_OVERRIDE}'"
+
+# use QEMU emulation if the target is for a different CPU family than the test host (see bot/build.sh)
+eessi_setup_emulation "${EESSI_SOFTWARE_SUBDIR_OVERRIDE}" "${HOST_ARCH}"
+if [[ -n "${SINGULARITY_CACHEDIR}" && -n "${EESSI_EMULATED}" ]]; then
+    SINGULARITY_CACHEDIR="${SINGULARITY_CACHEDIR%/${HOST_ARCH}}/${EESSI_TARGET_CPU_FAMILY}"
+    export SINGULARITY_CACHEDIR
+    mkdir -p ${SINGULARITY_CACHEDIR}
+    echo "bot/test.sh: SINGULARITY_CACHEDIR='${SINGULARITY_CACHEDIR}' (emulated test)"
+fi
 
 # determine accelerator target (if any) from .architecture in ${JOB_CFG_FILE}
 ACCEL_OVERRIDE=$(cfg_get_value "architecture" "accelerator")
