@@ -225,7 +225,7 @@ fi
 # Copy over EasyBuild hooks file used for installations, and the (architecture-independent) files it needs.
 # The hooks find the config files through a path relative to their own location (../config).
 copy_files_by_list ${TOPDIR}/common/easybuild ${INSTALL_PREFIX}/common/easybuild eb_hooks.py
-copy_files_by_list ${TOPDIR}/common/config ${INSTALL_PREFIX}/common/config eessi_supported_toolchains.toml
+copy_files_by_list ${TOPDIR}/common/config ${INSTALL_PREFIX}/common/config eessi_supported_toolchains.toml eessi_targets.toml
 
 # The hooks used to be located in init/easybuild. EESSI-extend modules that were installed before the hooks were moved
 # still point to that location, so keep a symlink there for backwards compatibility.
