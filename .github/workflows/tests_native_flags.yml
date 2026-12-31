@@ -1,0 +1,57 @@
+# documentation: https://help.github.com/en/articles/workflow-syntax-for-github-actions
+name: Tests for native compiler flags check
+on:
+  push:
+    paths:
+      - .github/workflows/tests_native_flags.yml
+      - .github/workflows/scripts/test_native_flags.sh
+      - common/config/eessi_supported_toolchains.toml
+      - scripts/native_flags/**
+  pull_request:
+    paths:
+      - .github/workflows/tests_native_flags.yml
+      - .github/workflows/scripts/test_native_flags.sh
+      - common/config/eessi_supported_toolchains.toml
+      - scripts/native_flags/**
+permissions:
+  contents: read # to fetch code (actions/checkout)
+jobs:
+  check_native_flags:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Check out software-layer-scripts repository
+      uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+
+    - name: Mount EESSI CernVM-FS repository
+      uses: eessi/github-action-eessi@v3
+
+    - name: Test native compiler flags check for all EESSI versions
+      run: |
+        versions=$(python3 -c 'import tomllib
+        with open("common/config/eessi_supported_toolchains.toml", "rb") as fh:
+            print(*tomllib.load(fh))')
+        failed=()
+        tested=0
+        for version in ${versions}; do
+          echo "::group::EESSI ${version}"
+          # clean environment, so that nothing carries over between EESSI versions
+          status=0
+          env -i HOME="${HOME}" PATH=/usr/bin:/bin SHELL=/bin/bash \
+            bash .github/workflows/scripts/test_native_flags.sh ${version} || status=$?
+          case ${status} in
+            0) tested=$((tested + 1)) ;;
+            3) ;;  # skipped
+            *) failed+=(${version}) ;;
+          esac
+          echo "::endgroup::"
+        done
+        if [[ ${#failed[@]} -gt 0 ]]; then
+          echo "ERROR: test failed for EESSI ${failed[*]}" >&2
+          exit 1
+        fi
+        # Skipping some versions is fine, but if all are skipped, something is probably wrong with
+        # finding the modules, and a successful job would hide that nothing was tested
+        if [[ ${tested} -eq 0 ]]; then
+          echo "ERROR: all EESSI versions were skipped, so nothing was tested" >&2
+          exit 1
+        fi

@@ -1,0 +1,17 @@
+-target-cpu a64fx
+-target-feature +v8.2a
+-target-feature +aes
+-target-feature +complxnum
+-target-feature +crc
+-target-feature +fp-armv8
+-target-feature +fullfp16
+-target-feature +lse
+-target-feature +neon
+-target-feature +perfmon
+-target-feature +ras
+-target-feature +rdm
+-target-feature +sha2
+-target-feature +sve
+-target-abi aapcs
+-target-feature +outline-atomics
+-target-feature -fmv
